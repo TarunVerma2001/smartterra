@@ -1,0 +1,22 @@
+{
+  "name": "smartterra",
+  "private": true,
+  "workspaces": [
+    "apps/*",
+    "packages/*"
+  ],
+  "scripts": {
+    "dev": "concurrently \"npm run dev -w @smartterra/api\" \"npm run dev -w @smartterra/web\"",
+    "dev:web": "npm run dev -w @smartterra/web",
+    "dev:api": "npm run dev -w @smartterra/api",
+    "build": "npm run build -w @smartterra/gis && npm run build -w @smartterra/api && npm run build -w @smartterra/web",
+    "data:download": "npm run build -w @smartterra/gis && tsx scripts/download-and-clip-data.ts"
+  },
+  "devDependencies": {
+    "@smartterra/gis": "*",
+    "@turf/turf": "^7.2.0",
+    "concurrently": "^9.1.2",
+    "tsx": "^4.19.3",
+    "typescript": "^5.8.2"
+  }
+}
