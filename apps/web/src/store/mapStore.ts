@@ -1,22 +1,25 @@
 import { create } from 'zustand';
 import type { FeatureCollection } from 'geojson';
 import {
-  applyFilter,
+  applyMapAction,
   createInitialMapState,
   DATASET_FILES,
+  getFilteredIds,
   LAYER_IDS,
   LAYER_METAS,
-  styleFeatures,
+  type AggregateResult,
+  type AggregateStat,
+  type FilterCondition,
+  type LayerData,
   type LayerId,
   type MapState,
-  type StyleFeatureResult,
+  type StyleMethod,
 } from '@smartterra/gis';
 
 export interface LayerRuntime {
   id: LayerId;
   name: string;
   collection: FeatureCollection;
-  styled: StyleFeatureResult[];
 }
 
 interface MapStore {
@@ -29,29 +32,34 @@ interface MapStore {
   setMapState: (state: MapState) => void;
   setSelectedFeature: (feature: MapStore['selectedFeature']) => void;
   loadLayers: () => Promise<void>;
-  refreshLayerStyles: (layerId: LayerId) => void;
-  refreshAllStyles: () => void;
+  toggleLayer: (layerId: LayerId, visible: boolean) => void;
+  filterLayer: (layerId: LayerId, filter: FilterCondition | null) => void;
+  styleLayer: (layerId: LayerId, attribute: string, method: StyleMethod, bins?: number) => void;
+  measure: (kind: 'distance' | 'area', source?: string) => { success: boolean; message: string };
+  aggregate: (
+    layerId: LayerId,
+    stat: AggregateStat,
+    attribute?: string,
+    useFiltered?: boolean,
+  ) => AggregateResult;
+  getFilteredCount: (layerId: LayerId) => number;
 }
 
-function buildStyledLayer(
-  layerId: LayerId,
-  collection: FeatureCollection,
-  mapState: MapState,
-): LayerRuntime {
-  const layerState = mapState.layers[layerId];
-  const filteredSet =
-    layerState.filter && layerState.filteredFeatureIds.length > 0
-      ? new Set(layerState.filteredFeatureIds)
-      : layerState.filter
-        ? new Set<string>()
-        : null;
-  const styled = styleFeatures(collection, layerState.style, filteredSet);
-  return {
-    id: layerId,
-    name: LAYER_METAS[layerId].name,
-    collection,
-    styled,
-  };
+function buildLayerData(layers: Record<LayerId, LayerRuntime>): Record<LayerId, LayerData> {
+  return Object.fromEntries(
+    LAYER_IDS.map((id) => [id, { meta: LAYER_METAS[id], collection: layers[id].collection }]),
+  ) as Record<LayerId, LayerData>;
+}
+
+function runMutation(
+  get: () => MapStore,
+  set: (partial: Partial<MapStore>) => void,
+  action: Parameters<typeof applyMapAction>[1],
+) {
+  const { mapState, layers } = get();
+  const ctx = { state: structuredClone(mapState), layerData: buildLayerData(layers) };
+  applyMapAction(ctx, action);
+  set({ mapState: ctx.state });
 }
 
 export const useMapStore = create<MapStore>((set, get) => ({
@@ -62,10 +70,7 @@ export const useMapStore = create<MapStore>((set, get) => ({
   loading: true,
   error: null,
 
-  setMapState: (mapState) => {
-    set({ mapState });
-    get().refreshAllStyles();
-  },
+  setMapState: (mapState) => set({ mapState }),
 
   setSelectedFeature: (selectedFeature) => set({ selectedFeature }),
 
@@ -80,8 +85,11 @@ export const useMapStore = create<MapStore>((set, get) => ({
           const res = await fetch(`/data/${DATASET_FILES[layerId]}`);
           if (!res.ok) throw new Error(`Failed to load ${layerId}`);
           const collection = (await res.json()) as FeatureCollection;
-          mapState.layers[layerId].filteredFeatureIds = applyFilter(collection, null);
-          layers[layerId] = buildStyledLayer(layerId, collection, mapState);
+          layers[layerId] = {
+            id: layerId,
+            name: LAYER_METAS[layerId].name,
+            collection,
+          };
         }),
       );
 
@@ -94,26 +102,40 @@ export const useMapStore = create<MapStore>((set, get) => ({
     }
   },
 
-  refreshLayerStyles: (layerId) => {
-    const { layers, mapState } = get();
-    const layer = layers[layerId];
-    if (!layer) return;
-    set({
-      layers: {
-        ...layers,
-        [layerId]: buildStyledLayer(layerId, layer.collection, mapState),
-      },
+  toggleLayer: (layerId, visible) => {
+    runMutation(get, set, { type: 'toggleLayer', layerId, visible });
+  },
+
+  filterLayer: (layerId, filter) => {
+    runMutation(get, set, { type: 'filter', layerId, filter });
+  },
+
+  styleLayer: (layerId, attribute, method, bins = 5) => {
+    runMutation(get, set, { type: 'style', layerId, attribute, method, bins });
+  },
+
+  measure: (kind, source) => {
+    const { mapState, layers } = get();
+    const ctx = { state: mapState, layerData: buildLayerData(layers) };
+    return applyMapAction(ctx, {
+      type: 'measure',
+      kind,
+      source: source as never,
     });
   },
 
-  refreshAllStyles: () => {
-    const { layers, mapState } = get();
-    const updated = { ...layers };
-    for (const layerId of LAYER_IDS) {
-      if (updated[layerId]) {
-        updated[layerId] = buildStyledLayer(layerId, updated[layerId].collection, mapState);
-      }
-    }
-    set({ layers: updated });
+  aggregate: (layerId, stat, attribute, useFiltered = false) => {
+    const { mapState, layers } = get();
+    const ctx = { state: mapState, layerData: buildLayerData(layers) };
+    const result = applyMapAction(ctx, { type: 'aggregate', layerId, stat, attribute, useFiltered });
+    return result.data as AggregateResult;
+  },
+
+  getFilteredCount: (layerId) => {
+    const { mapState, layers } = get();
+    const layer = layers[layerId];
+    const filter = mapState.layers[layerId]?.filter ?? null;
+    if (!layer || !filter) return layer?.collection.features.length ?? 0;
+    return getFilteredIds(layer.collection, filter)?.size ?? 0;
   },
 }));

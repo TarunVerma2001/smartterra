@@ -1,10 +1,11 @@
 import { useState } from 'react';
 import { LAYER_IDS, LAYER_METAS, type LayerId, type StyleMethod } from '@smartterra/gis';
-import { mapController } from '../map/controller';
+import { useMapStore } from '../store/mapStore';
 
 export function StylePanel() {
+  const styleLayer = useMapStore((s) => s.styleLayer);
   const [layerId, setLayerId] = useState<LayerId>('distribution-mains');
-  const [attribute, setAttribute] = useState('MATERIAL');
+  const [attribute, setAttribute] = useState('material');
   const [method, setMethod] = useState<StyleMethod>('categorised');
 
   const attrs = LAYER_METAS[layerId].attributes;
@@ -44,7 +45,7 @@ export function StylePanel() {
       </select>
       <button
         type="button"
-        onClick={() => mapController.styleLayer(layerId, attribute, method)}
+        onClick={() => styleLayer(layerId, attribute, method)}
         className="rounded bg-slate-800 px-3 py-1 text-xs text-white hover:bg-slate-700"
       >
         Apply style

@@ -1,4 +1,4 @@
-const API_URL = import.meta.env.VITE_API_URL ?? 'http://localhost:3001';
+import type { MapState } from '@smartterra/gis';
 
 export interface ToolCallRecord {
   tool: string;
@@ -9,17 +9,18 @@ export interface ToolCallRecord {
 export interface AgentResponse {
   reply: string;
   toolCalls: ToolCallRecord[];
-  mapState: import('@smartterra/gis').MapState;
+  mapState: MapState;
 }
 
 export async function sendAgentMessage(
   sessionId: string,
   message: string,
+  mapState: MapState,
 ): Promise<AgentResponse> {
-  const res = await fetch(`${API_URL}/agent`, {
+  const res = await fetch('/agent', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ sessionId, message }),
+    body: JSON.stringify({ sessionId, message, mapState }),
   });
   if (!res.ok) {
     const text = await res.text();
@@ -30,7 +31,7 @@ export async function sendAgentMessage(
 
 export async function checkHealth(): Promise<boolean> {
   try {
-    const res = await fetch(`${API_URL}/health`);
+    const res = await fetch('/health');
     return res.ok;
   } catch {
     return false;

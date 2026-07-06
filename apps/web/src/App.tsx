@@ -10,6 +10,7 @@ import { AggregatePanel } from './ui/AggregatePanel';
 import { AgentChatPanel } from './components/AgentChatPanel';
 import { useMapStore } from './store/mapStore';
 import { checkHealth } from './api/client';
+import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 
 type Tab = 'layers' | 'filter' | 'style' | 'measure' | 'aggregate' | 'agent';
 
@@ -65,36 +66,45 @@ export default function App() {
           <FeaturePopup />
         </main>
 
-        <aside className="flex w-96 flex-col border-l border-slate-200 bg-white">
-          <nav className="flex border-b border-slate-200">
-            {tabs.map((t) => (
-              <button
-                key={t.id}
-                type="button"
-                onClick={() => setTab(t.id)}
-                className={`flex-1 px-2 py-2 text-xs font-medium ${
-                  tab === t.id
-                    ? 'border-b-2 border-emerald-600 text-emerald-700'
-                    : 'text-slate-500 hover:text-slate-800'
-                }`}
-              >
-                {t.label}
-              </button>
-            ))}
-          </nav>
-          <div className="flex-1 overflow-y-auto p-3">
-            {tab === 'layers' && (
+        <aside className="flex w-96 min-h-0 flex-col border-l border-slate-200 bg-white">
+          <Tabs
+            value={tab}
+            onValueChange={(value) => setTab(value as Tab)}
+            className="flex min-h-0 flex-1 flex-col gap-0"
+          >
+            <TabsList variant="line" className="h-auto w-full shrink-0 justify-start rounded-none border-b bg-transparent px-1 py-0">
+              {tabs.map((t) => (
+                <TabsTrigger key={t.id} value={t.id} className="flex-1 px-2 py-2 text-xs">
+                  {t.label}
+                </TabsTrigger>
+              ))}
+            </TabsList>
+
+            <TabsContent value="layers" className="mt-0 flex-1 overflow-y-auto p-3">
               <div className="space-y-4">
                 <LayerPanel />
                 <Legend />
               </div>
-            )}
-            {tab === 'filter' && <FilterPanel />}
-            {tab === 'style' && <StylePanel />}
-            {tab === 'measure' && <MeasureTool />}
-            {tab === 'aggregate' && <AggregatePanel />}
-            {tab === 'agent' && <AgentChatPanel />}
-          </div>
+            </TabsContent>
+            <TabsContent value="filter" className="mt-0 flex-1 overflow-y-auto p-3">
+              <FilterPanel />
+            </TabsContent>
+            <TabsContent value="style" className="mt-0 flex-1 overflow-y-auto p-3">
+              <StylePanel />
+            </TabsContent>
+            <TabsContent value="measure" className="mt-0 flex-1 overflow-y-auto p-3">
+              <MeasureTool />
+            </TabsContent>
+            <TabsContent value="aggregate" className="mt-0 flex-1 overflow-y-auto p-3">
+              <AggregatePanel />
+            </TabsContent>
+            <TabsContent
+              value="agent"
+              className="mt-0 flex min-h-0 flex-1 flex-col overflow-hidden p-0"
+            >
+              <AgentChatPanel />
+            </TabsContent>
+          </Tabs>
         </aside>
       </div>
     </div>

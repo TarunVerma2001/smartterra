@@ -6,11 +6,12 @@
     "packages/*"
   ],
   "scripts": {
-    "dev": "concurrently \"npm run dev -w @smartterra/api\" \"npm run dev -w @smartterra/web\"",
+    "dev": "concurrently \"npm run dev -w @smartterra/web\" \"npm run dev:server -w @smartterra/web\"",
     "dev:web": "npm run dev -w @smartterra/web",
-    "dev:api": "npm run dev -w @smartterra/api",
-    "build": "npm run build -w @smartterra/gis && npm run build -w @smartterra/api && npm run build -w @smartterra/web",
-    "data:download": "npm run build -w @smartterra/gis && tsx scripts/download-and-clip-data.ts"
+    "dev:server": "npm run dev:server -w @smartterra/web",
+    "build": "npm run build -w @smartterra/gis && npm run build -w @smartterra/web",
+    "data:download": "npm run build -w @smartterra/gis && tsx scripts/download-and-clip-data.ts",
+    "test:gis": "npm run build -w @smartterra/gis && tsx scripts/integration-check.ts"
   },
   "devDependencies": {
     "@smartterra/gis": "*",

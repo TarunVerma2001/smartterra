@@ -1,11 +1,12 @@
 import { useState } from 'react';
 import { LAYER_IDS, LAYER_METAS, type AggregateStat, type LayerId } from '@smartterra/gis';
-import { mapController } from '../map/controller';
+import { useMapStore } from '../store/mapStore';
 
 export function AggregatePanel() {
+  const aggregate = useMapStore((s) => s.aggregate);
   const [layerId, setLayerId] = useState<LayerId>('distribution-mains');
   const [stat, setStat] = useState<AggregateStat>('count');
-  const [attribute, setAttribute] = useState('DIAMETER');
+  const [attribute, setAttribute] = useState('diameter_mm');
   const [useFiltered, setUseFiltered] = useState(false);
   const [result, setResult] = useState<string | null>(null);
 
@@ -48,7 +49,7 @@ export function AggregatePanel() {
       <button
         type="button"
         onClick={() => {
-          const r = mapController.aggregate(layerId, stat, stat === 'count' ? undefined : attribute, useFiltered);
+          const r = aggregate(layerId, stat, stat === 'count' ? undefined : attribute, useFiltered);
           setResult(`${r.stat}: ${r.value} (${r.count} features)`);
         }}
         className="rounded bg-slate-800 px-3 py-1 text-xs text-white hover:bg-slate-700"

@@ -16,10 +16,7 @@ import type { FeatureCollection } from 'geojson';
 const __dirname = dirname(fileURLToPath(import.meta.url));
 const root = join(__dirname, '..');
 
-const OUTPUT_DIRS = [
-  join(root, 'apps/web/public/data'),
-  join(root, 'apps/api/data'),
-];
+const OUTPUT_DIR = join(root, 'apps/web/public/data');
 
 async function fetchLayer(layerId: LayerId): Promise<FeatureCollection> {
   const url = VANCOUVER_DATASET_URLS[layerId];
@@ -37,10 +34,8 @@ async function fetchLayer(layerId: LayerId): Promise<FeatureCollection> {
 
 function writeOutputs(filename: string, data: FeatureCollection) {
   const json = JSON.stringify(data);
-  for (const dir of OUTPUT_DIRS) {
-    mkdirSync(dir, { recursive: true });
-    writeFileSync(join(dir, filename), json);
-  }
+  mkdirSync(OUTPUT_DIR, { recursive: true });
+  writeFileSync(join(OUTPUT_DIR, filename), json);
 }
 
 async function main() {
@@ -54,7 +49,7 @@ async function main() {
       process.exitCode = 1;
     }
   }
-  console.log('Done. GeoJSON written to apps/web/public/data and apps/api/data');
+  console.log('Done. GeoJSON written to apps/web/public/data');
 }
 
 main();

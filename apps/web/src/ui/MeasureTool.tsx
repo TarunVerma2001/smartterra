@@ -1,7 +1,8 @@
 import { useState } from 'react';
-import { mapController } from '../map/controller';
+import { useMapStore } from '../store/mapStore';
 
 export function MeasureTool() {
+  const measure = useMapStore((s) => s.measure);
   const [result, setResult] = useState<string | null>(null);
 
   return (
@@ -12,7 +13,7 @@ export function MeasureTool() {
         <button
           type="button"
           onClick={() => {
-            const r = mapController.measure('distance', 'selection');
+            const r = measure('distance', 'selection');
             setResult(r.message);
           }}
           className="rounded border border-slate-300 px-3 py-1 text-xs hover:bg-slate-50"
@@ -22,7 +23,7 @@ export function MeasureTool() {
         <button
           type="button"
           onClick={() => {
-            const r = mapController.measure('area', 'selection');
+            const r = measure('area', 'selection');
             setResult(r.message);
           }}
           className="rounded border border-slate-300 px-3 py-1 text-xs hover:bg-slate-50"

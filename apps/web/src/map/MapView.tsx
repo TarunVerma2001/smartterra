@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef } from 'react';
 import Map, { Layer, Source, NavigationControl, type MapRef } from 'react-map-gl/maplibre';
 import 'maplibre-gl/dist/maplibre-gl.css';
-import { LAYER_IDS, type LayerId } from '@smartterra/gis';
+import { LAYER_IDS, getFilteredIds, styleFeatures, type LayerId } from '@smartterra/gis';
 import { useMapStore } from '../store/mapStore';
 import { enrichGeoJson, isLineLayer, isPointLayer, isPolygonLayer } from './styleUtils';
 
@@ -35,9 +35,14 @@ export function MapView() {
   const layerElements = useMemo(() => {
     return LAYER_IDS.flatMap((layerId) => {
       const layer = layers[layerId];
-      if (!layer || !mapState.layers[layerId]?.visible) return [];
+      const layerState = mapState.layers[layerId];
+      if (!layer || !layerState?.visible) return [];
 
-      const geojson = enrichGeoJson(layer.collection, layer.styled);
+      const filter = layerState.filter;
+      const visibleIds = getFilteredIds(layer.collection, filter);
+      const styled = styleFeatures(layer.collection, layerState.style, visibleIds);
+
+      const geojson = enrichGeoJson(layer.collection, styled);
       const sourceId = `${layerId}-source`;
       const elements = [
         <Source key={sourceId} id={sourceId} type="geojson" data={geojson} />,

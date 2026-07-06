@@ -1,9 +1,8 @@
 import { LAYER_IDS, LAYER_METAS } from '@smartterra/gis';
 import { useMapStore } from '../store/mapStore';
-import { mapController } from './controller';
 
 export function LayerPanel() {
-  const { mapState, layers } = useMapStore();
+  const { mapState, layers, toggleLayer, getFilteredCount } = useMapStore();
 
   return (
     <div className="space-y-2">
@@ -13,14 +12,14 @@ export function LayerPanel() {
         const state = mapState.layers[layerId];
         const runtime = layers[layerId];
         const count = runtime?.collection.features.length ?? 0;
-        const filtered = state?.filter ? state.filteredFeatureIds.length : count;
+        const filtered = state?.filter ? getFilteredCount(layerId) : count;
 
         return (
           <label key={layerId} className="flex items-start gap-2 rounded-md border border-slate-200 p-2 text-sm">
             <input
               type="checkbox"
               checked={state?.visible ?? false}
-              onChange={(e) => mapController.toggleLayer(layerId, e.target.checked)}
+              onChange={(e) => toggleLayer(layerId, e.target.checked)}
               className="mt-0.5"
             />
             <div>

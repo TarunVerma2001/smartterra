@@ -1,10 +1,11 @@
 import { useState } from 'react';
 import { LAYER_IDS, LAYER_METAS, type FilterOp, type LayerId } from '@smartterra/gis';
-import { mapController } from '../map/controller';
+import { useMapStore } from '../store/mapStore';
 
 export function FilterPanel() {
+  const filterLayer = useMapStore((s) => s.filterLayer);
   const [layerId, setLayerId] = useState<LayerId>('distribution-mains');
-  const [attribute, setAttribute] = useState('DIAMETER');
+  const [attribute, setAttribute] = useState('diameter_mm');
   const [op, setOp] = useState<FilterOp>('>');
   const [value, setValue] = useState('300');
 
@@ -55,7 +56,7 @@ export function FilterPanel() {
         <button
           type="button"
           onClick={() =>
-            mapController.filterLayer(layerId, {
+            filterLayer(layerId, {
               attribute,
               op,
               value: Number.isNaN(Number(value)) ? value : Number(value),
@@ -67,7 +68,7 @@ export function FilterPanel() {
         </button>
         <button
           type="button"
-          onClick={() => mapController.filterLayer(layerId, null)}
+          onClick={() => filterLayer(layerId, null)}
           className="rounded border border-slate-300 px-3 py-1 text-xs hover:bg-slate-50"
         >
           Clear

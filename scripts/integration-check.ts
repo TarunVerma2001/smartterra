@@ -14,7 +14,7 @@ import {
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 
-const dataDir = join(process.cwd(), 'apps/api/data');
+const dataDir = join(process.cwd(), 'apps/web/public/data');
 
 function loadLayer(id: LayerId): LayerData {
   const files: Record<LayerId, string> = {
@@ -36,22 +36,19 @@ const layerData = Object.fromEntries(LAYER_IDS.map((id) => [id, loadLayer(id)]))
   LayerData
 >;
 
-let state = createInitialMapState(LAYER_IDS);
-for (const id of LAYER_IDS) {
-  state.layers[id].filteredFeatureIds = applyFilter(layerData[id].collection, null);
-}
+const state = createInitialMapState(LAYER_IDS);
 
-// Test filter
-state.layers['distribution-mains'].filter = { attribute: 'DIAMETER', op: '>', value: 400 };
-state.layers['distribution-mains'].filteredFeatureIds = applyFilter(
+// Test filter (>150mm — West End subset max diameter is ~300mm)
+state.layers['distribution-mains'].filter = { attribute: 'diameter_mm', op: '>', value: 150 };
+const filteredCount = applyFilter(
   layerData['distribution-mains'].collection,
   state.layers['distribution-mains'].filter,
-);
-console.log('Filter >400mm:', state.layers['distribution-mains'].filteredFeatureIds.length);
+).length;
+console.log('Filter >150mm:', filteredCount);
 
 // Test style
 const mainsFeatures = resolveSourceFeatures('distribution-mains', layerData, state);
-const style = buildStyleConfig(mainsFeatures, 'DIAMETER', 'graduated', 5);
+const style = buildStyleConfig(mainsFeatures, 'diameter_mm', 'graduated', 5);
 console.log('Style breaks:', style?.breaks.length ?? 0);
 
 // Test buffer
@@ -71,7 +68,7 @@ if (buf) {
 }
 
 // Test aggregate
-const agg = aggregateFeatures(filtered, 'mean', 'DIAMETER');
+const agg = aggregateFeatures(filtered, 'mean', 'diameter_mm');
 console.log('Mean diameter:', agg.value.toFixed(1));
 
 // Test measure

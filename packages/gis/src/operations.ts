@@ -1,5 +1,5 @@
 import * as turf from '@turf/turf';
-import type { Feature, FeatureCollection, Polygon } from 'geojson';
+import type { Feature, FeatureCollection, MultiPolygon, Polygon } from 'geojson';
 import { COLOR_RAMPS } from './constants.js';
 import type {
   AggregateResult,
@@ -30,8 +30,27 @@ function normalizeAttr(name: string): string {
 function getProperty(feature: GeoFeature, attribute: string): unknown {
   if (!feature.properties) return undefined;
   const target = normalizeAttr(attribute);
+
+  const aliases: Record<string, string[]> = {
+    DIAMETER: ['DIAMETER_MM', 'DIAMETER', 'PIPE_DIAMETER'],
+    MATERIAL: ['MATERIAL', 'LINING_MATERIAL'],
+    INSTALL_DATE: ['INSTALLATION_DATE', 'INSTALL_DATE', 'INSTALLED'],
+    PIPE_LENGTH: ['PIPE_LENGTH', 'LENGTH', 'SHAPE_LENGTH'],
+    VALVE_TYPE: ['VALVE_TYPE', 'TYPE'],
+    ZONE_NAME: ['ZONE_NAME', 'NAME', 'PRESSURE_ZONE'],
+    FLOW_RATE: ['FLOW_RATE', 'FLOW'],
+    STREETNAME: ['STREETNAME', 'STREET_NAME', 'STREET'],
+  };
+
+  const candidates = new Set<string>([target, ...(aliases[target] ?? [])]);
+
   for (const [key, value] of Object.entries(feature.properties)) {
-    if (normalizeAttr(key) === target) return value;
+    const normalizedKey = normalizeAttr(key);
+    if (candidates.has(normalizedKey)) return value;
+    if (target.includes('DIAMETER') && normalizedKey.includes('DIAMETER')) return value;
+    if (target.includes('INSTALL') && normalizedKey.includes('INSTALL')) return value;
+    if (target.includes('MATERIAL') && normalizedKey.includes('MATERIAL')) return value;
+    if (target.includes('ZONE') && normalizedKey.includes('ZONE')) return value;
   }
   return undefined;
 }
@@ -124,6 +143,14 @@ export function applyFilter(
     .map((f, i) => getFeatureId(f, i));
 }
 
+export function getFilteredIds(
+  collection: FeatureCollection,
+  filter: FilterCondition | null,
+): Set<string> | null {
+  if (!filter) return null;
+  return new Set(applyFilter(collection, filter));
+}
+
 export function resolveSourceFeatures(
   source: SourceRef,
   layerData: Record<LayerId, LayerData>,
@@ -144,7 +171,9 @@ export function resolveSourceFeatures(
   if (!layer) return [];
 
   if (modifier === 'filtered') {
-    const ids = new Set(state.layers[layerId]?.filteredFeatureIds ?? []);
+    const filter = state.layers[layerId]?.filter ?? null;
+    const ids = getFilteredIds(layer.collection, filter);
+    if (!ids) return layer.collection.features as GeoFeature[];
     return layer.collection.features.filter((f, i) => ids.has(getFeatureId(f, i))) as GeoFeature[];
   }
 
@@ -263,10 +292,12 @@ export function resolveZoomTarget(
       return feature ? (turf.bbox(feature) as BBox) : null;
     }
     case 'filtered': {
-      const ids = new Set(state.layers[target.layerId]?.filteredFeatureIds ?? []);
-      const features = layerData[target.layerId].collection.features.filter((f, i) =>
-        ids.has(getFeatureId(f, i)),
-      ) as GeoFeature[];
+      const collection = layerData[target.layerId].collection;
+      const filter = state.layers[target.layerId]?.filter ?? null;
+      const ids = getFilteredIds(collection, filter);
+      const features = (ids
+        ? collection.features.filter((f, i) => ids.has(getFeatureId(f, i)))
+        : collection.features) as GeoFeature[];
       return computeBounds(features);
     }
     case 'selection': {
@@ -279,7 +310,7 @@ export function resolveZoomTarget(
       return computeBounds(features);
     }
     case 'drawnArea':
-      return state.drawRegion ? (turf.bbox(state.drawRegion) as BBox) : null;
+      return null;
     case 'pressureZone': {
       const layer = layerData['pressure-zones'];
       const feature = layer.collection.features.find((f) => {
@@ -315,9 +346,15 @@ export function bufferFeatures(
     if (polys.length === 1 && polys[0].geometry.type === 'Polygon') {
       geometry = polys[0].geometry;
     } else if (polys.length > 0) {
-      // eslint-disable-next-line @typescript-eslint/no-explicit-any
       const unioned = turf.union(turf.featureCollection(polys) as any);
-      if (unioned?.geometry.type === 'Polygon') geometry = unioned.geometry;
+      if (unioned?.geometry.type === 'Polygon') {
+        geometry = unioned.geometry;
+      } else if (unioned?.geometry.type === 'MultiPolygon') {
+        geometry = { type: 'Polygon', coordinates: unioned.geometry.coordinates[0] };
+      } else {
+        const hull = turf.convex(turf.featureCollection(polys));
+        if (hull?.geometry.type === 'Polygon') geometry = hull.geometry;
+      }
     }
   } else if (buffered.geometry.type === 'Polygon') {
     geometry = buffered.geometry;
@@ -344,7 +381,7 @@ function resolveRegionPolygon(
 ): Polygon | null {
   switch (region.type) {
     case 'drawn':
-      return state.drawRegion;
+      return null;
     case 'buffer': {
       if (region.ref === 'last') {
         return state.buffers[state.buffers.length - 1]?.geometry ?? null;
@@ -389,8 +426,9 @@ export function selectWithinRegion(
   for (let i = 0; i < layer.collection.features.length; i++) {
     const feature = layer.collection.features[i] as GeoFeature;
     const id = getFeatureId(feature, i);
-    const filteredIds = state.layers[sourceLayerId]?.filteredFeatureIds;
-    if (filteredIds && filteredIds.length > 0 && !filteredIds.includes(id)) continue;
+    const filter = state.layers[sourceLayerId]?.filter ?? null;
+    const filteredIds = getFilteredIds(layer.collection, filter);
+    if (filteredIds && !filteredIds.has(id)) continue;
 
     let inside = false;
     if (feature.geometry.type === 'Point') {
@@ -508,7 +546,9 @@ export function getLayerSummary(layerData: Record<LayerId, LayerData>, state: Ma
       name: meta.name,
       visible: layerState.visible,
       totalFeatures: layerData[id].collection.features.length,
-      filteredCount: layerState.filteredFeatureIds.length,
+      filteredCount: layerState.filter
+        ? (getFilteredIds(layerData[id].collection, layerState.filter)?.size ?? 0)
+        : layerData[id].collection.features.length,
       attributes: meta.attributes,
       geometryType: meta.geometryType,
     };

@@ -51,7 +51,6 @@ export interface LayerState {
   visible: boolean;
   filter: FilterCondition | null;
   style: StyleConfig | null;
-  filteredFeatureIds: string[];
 }
 
 export interface BufferResult {
@@ -81,7 +80,6 @@ export interface MapState {
   layers: Record<LayerId, LayerState>;
   selection: SelectionState | null;
   buffers: BufferResult[];
-  drawRegion: Polygon | null;
   viewport: ViewportState;
 }
 
@@ -152,14 +150,12 @@ export function createInitialMapState(layerIds: LayerId[]): MapState {
       visible: id !== 'transmission-mains',
       filter: null,
       style: null,
-      filteredFeatureIds: [],
     };
   }
   return {
     layers,
     selection: null,
     buffers: [],
-    drawRegion: null,
     viewport: {
       center: [-123.13, 49.285],
       zoom: 14,
